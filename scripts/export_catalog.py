@@ -62,6 +62,22 @@ def csfd(m,s):
  if poster and poster.startswith('//'):poster='https:'+poster
  result=dict(id=cid,url=url,title=re.sub(r'\s*\((?:S\d+)?E\d+\)$','',title),rating=rating,kind=typ,year=data.get('year'),parent_id=parents[-1] if parents else (ids[0] if len(ids)>1 else None),series_id=parents[0] if parents else (ids[0] if len(ids)>1 else None),season=season,episode=episode,aliases=aliases,genres=genres,poster=poster if not episode else None)
  return {k:v for k,v in result.items() if v is not None and v!=[]}
+def skt_files(s):
+ """Preserve zero-based torrent order BEFORE filtering non-video rows."""
+ fm=re.search(r"<div\b[^>]*id=[\"']files[\"'][^>]*>(.*?)</div>",s,re.S|re.I)
+ if not fm:return []
+ files=[];index=0
+ for tr in re.split(r'<tr\b[^>]*>',fm[1],flags=re.I)[1:]:
+  cells=re.findall(r'<td\b[^>]*>(.*?)</td>',tr,re.S|re.I)
+  if not cells:continue
+  values=[clean(c) for c in cells]
+  if values==['Nazov','Velkost']:continue
+  if len(values)!=2 or not re.fullmatch(r'[\d.,\s]+\s*(?:B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)',values[1],re.I):
+   raise ValueError('Unrecognized file-table row; cannot preserve torrent indices')
+  if VIDEO.search(values[0]):files.append({'path':values[0],'file_index':index,'size_label':values[1]})
+  index+=1
+ return files
+
 def skt(m,s):
  cat=re.search(r'Kateg(?:ó|o)ria:</td>\s*<td\b[^>]*>\s*<a\b[^>]*category=(\d+)[^>]*>(.*?)</a>',s,re.S|re.I)
  if not cat or int(cat[1]) not in CATEGORIES:return None
@@ -77,16 +93,13 @@ def skt(m,s):
    cid=film_id(href)
    if cid and cid not in links:links.append(cid)
    if cid and attr(tag,'itemprop')=='sameAs' and cid not in primary:primary.append(cid)
- fm=re.search(r'''<div\b[^>]*id=["']files["'][^>]*>(.*?)</div>''',s,re.S|re.I);files=[]
- if fm:
-  for tr in re.split(r'<tr\b[^>]*>',fm[1],flags=re.I)[1:]:
-   cells=re.findall(r'<td\b[^>]*>(.*?)</td>',tr,re.S|re.I)
-   if cells:
-    name=clean(cells[0])
-    if VIDEO.search(name):files.append({'path':name,**({'size_label':clean(cells[1])} if len(cells)>1 else {})})
+ files=skt_files(s)
  match=re.search(r'[?&]id=([0-9a-f]{40})',m['url'],re.I)
  if not match:raise ValueError('Invalid torrent hash')
- return dict(id=match[1].lower(),url=m['url'],title=title,added=date[1].strip(),category=int(cat[1]),csfd_ids=primary,other_csfd_ids=[x for x in links if x not in primary],files=files,observed_at=m.get('attemptedAt'))
+ peers=re.search(r'Seed\s*:\s*([\d\s,]+)\s*,\s*Leech\s*:\s*([\d\s,]+)',clean(s),re.I)
+ seeds=int(re.sub(r'\D','',peers[1])) if peers else None
+ leeches=int(re.sub(r'\D','',peers[2])) if peers else None
+ return dict(seeds=seeds,leeches=leeches,id=match[1].lower(),url=m['url'],title=title,added=date[1].strip(),category=int(cat[1]),csfd_ids=primary,other_csfd_ids=[x for x in links if x not in primary],files=files,observed_at=m.get('attemptedAt'))
 def export(owner,repository,branches,output,source,local=None):
  output.mkdir(parents=True,exist_ok=True);target=output/(repository+'.jsonl.gz');summary=dict(schema=SCHEMA,source=source,repository=f'{owner}/{repository}',exported=0,failed=0,removed=0,excluded=0,invalid=0,repaired_text=0,issues=[],branches=[])
  token=os.environ.get('REPORT_TOKEN')
