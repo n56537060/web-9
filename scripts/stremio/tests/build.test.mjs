@@ -29,7 +29,46 @@ test('old release aborts rather than silently publishing a partial catalogue',()
  assert.throws(()=>compile({schema:1,titles:[t]},index,config),/Missing file indices/);
 });
 test('movie streams use direct file index and remain separate assets',()=>{
- const t=title(12,'2026-01-01');t.sources=[{...source(0,3),season:0}];
+ const t=title(12,'2026-01-01');t.sources=[{...source(0,3),season:0}];t.runtime='86 min';
  const r=compile({schema:1,titles:[t]},index,config);
  assert.equal(JSON.parse(r.sites[1].get('stream/movie/vt0-12.json')).streams[0].fileIdx,3);
+ assert.equal(JSON.parse(r.sites[1].get('meta/movie/vt0-12.json')).meta.runtime,'86 min');
+});
+
+test('rich metadata is detail-only and runtime contains no rating',()=>{
+ const t={...title(12,'2026-01-01'),description:'Actual synopsis',runtime:'86 min',genres:['Comedy'],cast:[{name:'Actor',url:'https://www.csfd.cz/tvurce/1/'}],directors:[{name:'Director',url:'https://www.csfd.cz/tvurce/2/'}]};
+ const c=compile({schema:1,titles:[t]},index,config);
+ const meta=JSON.parse(c.sites[1].get('meta/series/vt0-12.json')).meta;
+ assert.equal(meta.runtime,undefined);assert.equal(meta.description,t.description);
+ assert.deepEqual(meta.links.map(l=>l.category),['Genres','Cast','Directors','Hodnocen\u00ed']);
+ assert.equal(meta.imdbRating,undefined);
+ const preview=JSON.parse(c.sites[0].get('catalog/series/recent.json')).metas[0];
+ assert.equal(preview.description,undefined);assert.equal(preview.cast,undefined);
+ assert.ok(!c.sites[0].get('_worker.js').includes('Actual synopsis'));
+});
+
+test('genre catalogues preserve ordering, pagination and internal detail links',()=>{
+ const genre='Komedie';
+ const titles=Array.from({length:105},(_,i)=>({...title(i+1,'2026-01-01'),genres:[genre]}));
+ titles.push({...title(999,'2026-01-02'),genres:['Drama']});
+ const c=compile({schema:1,titles},index,config),root=c.sites[0];
+ const first=JSON.parse(root.get('catalog/series/recent/genre=Komedie.json')).metas;
+ assert.equal(first.length,100);assert.equal(first[0].id,'vt1-1');
+ const next=root.get('catalog/series/recent/genre=Komedie&skip=100.json');
+ assert.equal(next,root.get('catalog/series/recent/skip=100&genre=Komedie.json'));
+ assert.equal(JSON.parse(next).metas.length,5);
+ assert.deepEqual(JSON.parse(root.get('catalog/series/recent/genre=Komedie&skip=200.json')).metas,[]);
+ assert.deepEqual(c.manifest.catalogs[1].extra[0].options,['Drama','Komedie']);
+ const meta=JSON.parse(c.sites[2].get('meta/series/vt1-1.json')).meta;
+ assert.equal(meta.links[0].url,`stremio:///discover/${encodeURIComponent(config.origin+'/manifest.json')}/series/recent?genre=Komedie`);
+ assert.deepEqual(first[0].links,[meta.links[0]]);
+ const overview=JSON.parse(root.get('catalog/series/recent.json')).metas.find(m=>m.id==='vt1-1');
+ assert.deepEqual(overview.links,first[0].links);
+});
+test('source labels describe provider and familiar resolution without stored-state suffix',()=>{
+ for(const [resolution,label] of [['2160p','4K'],['1080p','Full HD'],['720p','HD'],['480p','SD'],['unknown','']]){
+  const stream=streamFor({...source(1,0),source_title:resolution},index);
+  assert.equal(stream.name,['SKTorrent',label].filter(Boolean).join(' \u00b7 '));
+  assert.equal(stream.description.split('\n').at(-1),'Seedi: 4 \u00b7 Leechi: ?');
+ }
 });
