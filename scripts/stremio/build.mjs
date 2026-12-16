@@ -1,4 +1,5 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
+import {statusUrl} from './publication-lock.mjs';
 import {packIndex} from './search-index.mjs';
 import {normalize} from './search-worker.mjs';
 import fs from 'node:fs/promises';
@@ -49,7 +50,8 @@ export function compile(snapshot,index,{origin,shards}){
   catalogs[type].push({id,type,name:t.title,poster:t.poster||undefined,posterShape:'poster',genres:t.genres||[],links:genreLinks(t,type,origin),releaseInfo:t.year?String(t.year):undefined});
   search[type].push({meta:{id,type,name:t.title,poster:t.poster||undefined,releaseInfo:t.year?String(t.year):undefined},names:[...new Set([t.title,...(t.aliases||[])].map(normalize))]});
  }
- const manifest={id:'cz.videoteka.static',version:'1.3.3',name:'Videotéka',description:'Katalog ČSFD titulů a torrentových zdrojů. Bez přihlášení ke SKTorrentu. Novinky jsou řazené podle dostupnosti.',
+ const manifest={id:'cz.videoteka.static',version:'1.3.4',name:'Videotéka',logo:origin+'/landing-assets/logo.png',
+ description:'🎬 Filmy a seriály hezky česky. Novinky, české názvy a hodnocení ČSFD. Zdarma a bez registrace.',
  types:['movie','series'],resources:['catalog',{name:'meta',types:['movie','series'],idPrefixes:shards.map((_,i)=>`vt${i}-`)},{name:'stream',types:['movie'],idPrefixes:shards.map((_,i)=>`vt${i}-`)}],
  catalogs:['movie','series'].map(type=>({type,id:'recent',name:'Videot\u00e9ka',extra:[{name:'genre',isRequired:false,options:[...new Set(catalogs[type].flatMap(t=>t.genres))].sort((a,b)=>a.localeCompare(b,'cs'))},{name:'skip',isRequired:false}]})),behaviorHints:{adult:false,p2p:true}};
  manifest.catalogs.push(...['movie','series'].map(type=>({type,id:'search',name:'Videotéka',extra:[{name:'search',isRequired:true},{name:'skip',isRequired:false}]})));
@@ -73,10 +75,18 @@ export function compile(snapshot,index,{origin,shards}){
 
  }
  sites[0].set('_redirects',shards.flatMap((host,i)=>[`/meta/:type/vt${i}-* ${host}/meta/:type/vt${i}-:splat 302`,`/stream/movie/vt${i}-* ${host}/stream/movie/vt${i}-:splat 302`]).join('\n')+'\n');
+ sites[0].set('_redirects', sites[0].get('_redirects') + '/prava ' + new URL('/prava', statusUrl).href + ' 302\n');
  const summary={schema:1,searchWorkerBytes:Buffer.byteLength(sites[0].get('_worker.js')),searchTrigrams:Object.fromEntries(Object.entries(searchData).map(([type,data])=>[type,Object.keys(data.grams).length])),catalogueVersion:snapshot.catalogueVersion,movies:catalogs.movie.length,series:catalogs.series.length,videos,streams,omittedUnverifiedSources:omitted};
  if(omitted)throw Error(`Missing file indices for ${omitted} source rows; regenerate the SKTorrent release`);
  put(0,'build-info.json',summary);
- sites[0].set('index.html',`<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Videotéka pro Stremio</title><style>body{margin:0;background:#111318;color:#eee;font:18px/1.6 system-ui}main{max-width:680px;margin:12vh auto;padding:24px}small{color:#c3a979;letter-spacing:.15em}h1{font-size:clamp(36px,7vw,60px);line-height:1.1}p{color:#bec2cb}a{color:inherit}.install{display:inline-block;background:#e8ddc4;color:#171717;border-radius:12px;padding:14px 22px;text-decoration:none;font-weight:650}code{overflow-wrap:anywhere;font-size:13px}.note{border-top:1px solid #34363c;margin-top:36px;padding-top:20px;font-size:15px}</style><main><small>KATALOG FILMŮ A SERIÁLŮ</small><h1>Videotéka<br>ve Stremiu.</h1><p>${summary.movies} filmů · ${summary.series} seriálů · ${summary.videos} filmů a epizod s ověřeným souborem. Od nejnovějších.</p><a class="install" href="stremio://${escape(origin.slice(8))}/manifest.json">Nainstalovat do Stremia</a><p>Nebo v doplňcích vlož adresu:<br><code>${escape(origin)}/manifest.json</code></p><div class="note"><p>Stávající videotéku tento doplněk nemění. Nevyžaduje účet SKTorrentu. Video přehrává a stahuje aplikace Stremio; její klient musí podporovat torrenty a použitý formát. Statický doplněk nepřevádí HDR ani zvuk.</p><p>Hledání ve Stremiu podporuje české i původní názvy bez ohledu na diakritiku. Počty seedů jsou z uloženého katalogu a nezaručují dostupnost.</p><a href="build-info.json">Informace o exportu</a></div></main></html>`);
+ const assets = new URL('./landing-assets/', import.meta.url);
+ for (const file of readdirSync(assets)) {
+  sites[0].set('landing-assets/' + file, readFileSync(new URL(file, assets)));
+ }
+ const landing = readFileSync(new URL('./landing.html', import.meta.url), 'utf8')
+   .replace('{{host}}', escape(origin.slice(8)))
+   .replace('{{origin}}', escape(origin));
+ sites[0].set('index.html', landing);
  for(const site of sites){site.set('_headers',HEADERS);site.set('404.html','<!doctype html><meta charset="utf-8"><title>Nenalezeno</title>Nenalezeno');}
  return {sites,summary,manifest};
 }
