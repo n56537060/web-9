@@ -23,6 +23,8 @@ def command(args):
  return (['docker','exec','-i',args.container] if args.container else [])+['psql','-X','-v','ON_ERROR_STOP=1','-U','videoteka','-d',args.database]
 
 def run(args):
+ from episode_match import SeriesIndex
+ index=SeriesIndex()
  manifests=sorted(Path(args.releases).rglob('*.manifest.json'));assets=[]
  for manifest in manifests:
   m=json.loads(manifest.read_text());p=manifest.with_name(manifest.name.replace('.manifest.json','.jsonl.gz'))
@@ -38,12 +40,14 @@ def run(args):
   try:
    send(Path(__file__).with_name('schema.sql').read_text(encoding='utf-8-sig'))
    send('\nBEGIN;\nTRUNCATE links,library,files,torrents,titles,releases RESTART IDENTITY;\nCREATE TEMP TABLE stage(payload jsonb);\n')
-   for p,m in assets:
+   for p,m in sorted(assets,key=lambda item:item[1]['source']):
+    if m['source']=='skt' and index.pending:index.finish()
     send('TRUNCATE stage;\nCOPY stage FROM STDIN;\n');n=0
     with gzip.open(p,'rt',encoding='utf-8') as f:
      for line in f:
       row=json.loads(line)
-      if m['source']=='skt':row=enrich(row)
+      if m['source']=='csfd':index.add(row)
+      else:index.match(enrich(row))
       send(json.dumps(row,ensure_ascii=False,separators=(',',':')).replace('\\','\\\\')+'\n');n+=1
     send('\\.\n')
     if n!=m['exported']:raise ValueError(f'Count mismatch: {p.name}')
