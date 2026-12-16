@@ -72,3 +72,23 @@ test('source labels describe provider and familiar resolution without stored-sta
   assert.equal(stream.description.split('\n').at(-1),'Seedi: 4 \u00b7 Leechi: ?');
  }
 });
+test('landing page links to the current addon and official apps',()=>{
+ const {sites}=compile({schema:1,titles:[title(10,'2026-01-01')]},index,config);
+ const page=sites[0].get('index.html');
+ const manifest=JSON.parse(sites[0].get('manifest.json'));
+ assert.equal(manifest.id,'cz.videoteka.static');
+ assert.equal(manifest.logo,config.origin+'/landing-assets/logo.png');
+ assert.match(manifest.description,/Filmy a seriály hezky česky/);
+ const logo=sites[0].get('landing-assets/logo.png');
+ assert.equal(logo.readUInt32BE(16),256);
+ assert.equal(logo.readUInt32BE(20),256);
+ assert.ok(page.replace(/\s+/g,' ').includes('rel="icon" type="image/png" href="landing-assets/logo.png"'));
+ for(const [asset] of page.matchAll(/landing-assets\/[\w.-]+/g)){
+  assert.ok(sites[0].get(asset)?.length,asset);
+ }
+ assert.ok(page.includes('href="stremio://videoteka-stremio.pages.dev/manifest.json"'));
+ assert.ok(page.includes('value="'+config.origin+'/manifest.json"'));
+ assert.ok(page.includes('https://play.google.com/store/apps/details?id=com.stremio.one'));
+ assert.ok(page.includes('https://www.stremio.com/downloads#ios'));
+ assert.doesNotMatch(page,/\{\{|undefined/);
+});
