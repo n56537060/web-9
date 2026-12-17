@@ -5,7 +5,7 @@ import {allocatePosters,collectPosters} from './poster-assets.mjs';
 const [work,output,posters]=process.argv.slice(2);
 const config=JSON.parse(await fs.readFile(new URL('./sites.json',import.meta.url)));
 const snapshot=JSON.parse(await fs.readFile(path.join(work,'snapshot.json')));
-const options={origin:`https://${config.root}.pages.dev`,shards:config.data.map(n=>`https://${n}.pages.dev`)};
+const options={prehraj:process.env.ENABLE_PREHRAJ==='1',origin:`https://${config.root}.pages.dev`,shards:config.data.map(n=>`https://${n}.pages.dev`)};
 let result=compile(snapshot,{schema:1,torrents:{}},options),placements=[];
 if(posters){
  const items=await collectPosters(work,posters);
