@@ -58,3 +58,19 @@ test('export includes aliases and invokes Function only on search routes',async(
  assert.equal(c.manifest.catalogs.find(x=>x.id==='search').extra[0].isRequired,true);
  assert.ok(c.sites[0].has('_worker.js'));
 });
+
+test('trigram data is initialized only on the first search of each type',async()=>{
+ const loads=[];
+ const load=type=>()=>{loads.push(type);return packIndex(rows);};
+ const worker=createSearchWorker({movie:load('movie'),series:load('series')});
+ const get=path=>worker.fetch(new Request('https://example.test'+path),{ASSETS:{fetch:async()=>new Response('{}')}});
+ await get('/stream/movie/vt0-1.json');
+ await get('/catalog/series/search/search=.json');
+ assert.deepEqual(loads,[]);
+ for(const type of ['movie','movie','series']){
+  const result=await get('/catalog/'+type+'/search/search=pokemon.json');
+  assert.equal((await result.json()).metas.length,2);
+  if(type==='movie')assert.deepEqual(loads,['movie']);
+ }
+ assert.deepEqual(loads,['movie','series']);
+});
