@@ -2,27 +2,55 @@
 
 Repository: web-9; branch: part-0068.
 
-Sitemap main commit: `fb12392c66cdbde96f390afc076f2b0170fefdf5`.
+Sitemap main commit: `27268b0c15d0c3bd2ec095ebb837b3433bb03e19`.
 
 These counts describe this run. Previously successful pages are retained.
 
 | Metric | Value |
 |---|---:|
 | Assigned URLs | 1623 |
-| Processed | 0 |
-| Successful | 0 |
-| Failed | 0 |
-| Already successful / skipped | 1623 |
+| Processed | 1623 |
+| Successful | 1622 |
+| Failed | 1 |
+| Already successful / skipped | 0 |
 | Pages no longer in sitemap | 0 |
-| Successful pages in current sitemap | 1623 |
-| Started (UTC) | 2026-12-16T02:58:09.7830187Z |
-| Finished (UTC) | 2026-12-16T02:58:14.7562164Z |
-| Duration | 00:00:04.9731977 |
-| Download bytes | 0 |
-| Upload bytes | 0 |
+| Successful pages in current sitemap | 1622 |
+| Started (UTC) | 2026-12-17T12:14:06.0277943Z |
+| Finished (UTC) | 2026-12-17T12:21:24.3222987Z |
+| Duration | 00:07:18.2945044 |
+| Download bytes | 43439056 |
+| Upload bytes | 2098653 |
 
 Traffic counters cover the HTTP transport used for requests, including redirects and challenge requests; they exclude Git transfers.
 
 ## Errors
 
-No failed requests.
+| HTTP status / error category | Count |
+|---|---:|
+| HTTP 404 / HTTP 404 | 1 |
+
+## Most frequent error
+
+HTTP 404 / HTTP 404 — 1 requests.
+
+Example URL: <code>https://www.csfd.cz/uzivatel/555620-elma/prehled/</code>
+
+[Stored response and metadata](pages/bd2b91a7c67fbfe09b25472f6b2fa00bc18aa9b1725d2a502a9c690ef71f02c3.html)
+
+Error: <code>HTTP 404</code>
+
+Response excerpt (at most 2,000 bytes, displayed as text):
+
+<pre>&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;cs-CZ&quot;&gt;
+	&lt;head&gt;
+		&lt;meta charset=&quot;utf-8&quot;&gt;
+		&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+		&lt;title&gt;404 - Upsy-daisy! Str&#225;nka nenalezena :-) | ČSFD.cz&lt;/title&gt;
+&lt;script&gt;
+	var ab_detection = &#39;xbax&#39;;
+	window[ab_detection] = 1;
+&lt;/script&gt;
+&lt;script src=&quot;/nativeads.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}gtag(&quot;consent&quot;,&quot;default&quot;,{ad_storage:&quot;denied&quot;,ad_user_data:&quot;denied&quot;,ad_personalization:&quot;denied&quot;,analytics_storage:&quot;denied&quot;,functionality_storage:&quot;denied&quot;,personalization_storage:&quot;denied&quot;,security_storage:&quot;denied&quot;}),window.didomiOnReady=window.didomiOnReady||[],window.didomiOnReady.push(function(){var a=!1,e={};Didomi.getUserConsentStatusForPurpose(&quot;publishers-Kqq3iPge&quot;)&amp;&amp;(e.analytics_storage=&quot;granted&quot;,a=!0),Didomi.getUserConsentStatusForVendor(&quot;google&quot;)&amp;&amp;(e.ad_storage=&quot;granted&quot;,e.ad_user_data=&quot;granted&quot;,e.ad_personalization=&quot;granted&quot;,e.functionality_storage=&quot;granted&quot;,e.personalization_storage=&quot;granted&quot;,e.security_storage=&quot;granted&quot;,a=!0),a&amp;&amp;(gtag(&quot;consent&quot;,&quot;update&quot;,e),window.dataLayer.push({event:&quot;consent_init&quot;,consent:e})),Didomi.getUserConsentStatusForVendor(&quot;facebook&quot;)&amp;&amp;window.dataLayer.push({event:&quot;consent_facebook_granted&quot;,facebookConsentGranted:!0})});var googleAnalyticsPageViewData={&quot;event&quot;:&quot;page_view&quot;,&quot;site&quot;:&quot;www.csfd.cz&quot;,&quot;platform&quot;:&quot;web&quot;,&quot;environment&quot;:&quot;production&quot;,&quot;language&quot;:&quot;cs&quot;,&quot;device&quot;:&quot;desktop&quot;,&quot;user&quot;:{&quot;id&quot;:null,&quot;adblock&quot;:false},&quot;page&quot;:{&quot;id&quot;:null,&quot;type&quot;:&quot;Other&quot;,&quot;title&quot;:null,&quot;url&quot;:&quot;https:\/\/www.csfd.cz\/uzivatel\/555620-elma\/prehled\/&quot;,&quot;path&quot;:&quot;\/uzivatel\/555620-elma\/prehled\/&quot;,&quot;section&quot;:null,&quot;dark_mode&quot;:false},&quot;_clear&quot;:true};if(googleAnalyticsPageViewData!==null){googleAnalyticsPageViewData.page.title=&quot;404 - Upsy-daisy! Str&#225;nka nenalezena :-) | ČSFD.cz&quot;,googleAnalyticsPageViewData.user.adblock=!!window[ab_detection];var sp=null;if(window.localStorage!==null){var i=window.localStorage.getItem(&quot;sp&quot;);i===&quot;1&quot;||i===&quot;2&quot;?sp=parseInt(i,10):(sp=Ma</pre>
