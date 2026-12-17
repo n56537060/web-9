@@ -36,7 +36,7 @@ const headers={'Content-Type':'application/json; charset=utf-8','Access-Control-
 
 function json(value,status=200){return new Response(JSON.stringify(value),{status,headers:{...headers,...(status>=400?{'Cache-Control':'no-store'}:{})}});}
 export function createSearchWorker(data){
- const indices=Object.fromEntries(Object.entries(data).map(([type,index])=>[type,hydrateIndex(index)]));
+ const indices={};
  return {
  async fetch(request,env){
   const url=new URL(request.url),match=url.pathname.match(/^\/catalog\/(movie|series)\/search\/(.+)\.json$/);
@@ -50,6 +50,10 @@ export function createSearchWorker(data){
   if(!normalize(query))return json({metas:[]});
   const type=match[1];
   try{
+   if(!indices[type] && data[type]){
+    const packed=typeof data[type]==='function'?data[type]():data[type];
+    indices[type]=hydrateIndex(packed);
+   }
    const metas=searchIndex(indices[type],query,Number(rawSkip));
    return request.method==='HEAD'?new Response(null,{headers}):json({metas});
   }catch{return json({error:'Search temporarily unavailable'},503);}
