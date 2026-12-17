@@ -92,3 +92,20 @@ test('landing page links to the current addon and official apps',()=>{
  assert.ok(page.includes('https://www.stremio.com/downloads#ios'));
  assert.doesNotMatch(page,/\{\{|undefined/);
 });
+test('online sources keep episode metadata, file indices and both qualities',()=>{
+ const t=title(12,'2026-01-01');
+ t.sources[0].episode_title='První';
+ const media=height=>({season:1,episode:1,video_id:123,height,source_title:'Test E01',
+   online:'https://online1.sktorrent.eu/media/videos//h264/123_'+height+'p.mp4'});
+ t.sources.push(media(480),media(720),media(720));
+ const {sites}=compile({schema:1,titles:[t]},index,config);
+ assert.deepEqual(JSON.parse(sites[0].get('online-ids.json')).ids,[12]);
+ const [one,two]=JSON.parse(sites[1].get('meta/series/vt0-12.json')).meta.videos;
+ assert.equal(one.title,'První');
+ assert.equal(one.streams.length,3);
+ assert.equal(one.streams[0].url,media(720).online);
+ assert.equal(one.streams[1].url,media(480).online);
+ assert.equal(one.streams[2].fileIdx,0);
+ assert.equal(two.streams.length,1);
+ assert.equal(two.streams[0].fileIdx,2);
+});
