@@ -33,6 +33,15 @@ def run(args):
   if actual!=m['sha256'] or p.stat().st_size!=m['bytes']:raise ValueError(f'Asset checksum mismatch: {p.name}')
   assets.append((p,m))
  if {m['source'] for p,m in assets}!={'csfd','skt'}:raise ValueError('Both releases required')
+ def numbered_rows():
+  for path,meta in assets:
+   if meta['source']=='skt':
+    with gzip.open(path,'rt',encoding='utf-8') as stream:
+     for line in stream:
+      row=json.loads(line)
+      ids=row.get('csfd_ids',[])
+      if len(ids)==1 and (ids[0] in index.parents or ids[0] in index.series):
+       yield enrich(row)
  log=Path(args.log)
  with log.open('wb') as output:
   proc=subprocess.Popen(command(args),stdin=subprocess.PIPE,stdout=output,stderr=subprocess.STDOUT)
@@ -41,7 +50,9 @@ def run(args):
    send(Path(__file__).with_name('schema.sql').read_text(encoding='utf-8-sig'))
    send('\nBEGIN;\nTRUNCATE links,library,files,torrents,titles,releases RESTART IDENTITY;\nCREATE TEMP TABLE stage(payload jsonb);\n')
    for p,m in sorted(assets,key=lambda item:item[1]['source']):
-    if m['source']=='skt' and index.pending:index.finish()
+    if m['source']=='skt' and index.pending:
+     index.finish()
+     index.plan_ranges(numbered_rows())
     send('TRUNCATE stage;\nCOPY stage FROM STDIN;\n');n=0
     with gzip.open(p,'rt',encoding='utf-8') as f:
      for line in f:
@@ -61,6 +72,7 @@ def run(args):
    proc.kill();proc.wait();raise
  with log.open('ab') as output:
   subprocess.run(command(args),input=('BEGIN;\n'+''.join(Path(__file__).with_name(name).read_text(encoding='utf-8-sig') for name in ['file-index.sql','automatic-links.sql','library.sql'])+'\nANALYZE; COMMIT;').encode('utf-8'),stdout=output,stderr=subprocess.STDOUT,check=True)
- print('Imported and linked',flush=True)
+ print('Imported and linked',dict(index.methods),flush=True)
+ return index
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--releases',required=True);p.add_argument('--container',default='videoteka-mvp-db');p.add_argument('--log',required=True);p.add_argument('--database',default='videoteka');run(p.parse_args())
