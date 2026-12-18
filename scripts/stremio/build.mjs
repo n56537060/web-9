@@ -63,7 +63,7 @@ export function compile(snapshot,index,{origin,shards,prehraj=false}){
   catalogs[type].push({id,type,name:t.title,poster:t.poster||undefined,posterShape:'poster',genres:t.genres||[],links:genreLinks(t,type,origin),releaseInfo:t.year?String(t.year):undefined});
   search[type].push({meta:{id,type,name:t.title,poster:t.poster||undefined,releaseInfo:t.year?String(t.year):undefined},names:[...new Set([t.title,...(t.aliases||[])].map(normalize))]});
  }
- const manifest={id:'cz.videoteka.static',version:prehraj?'1.4.1':'1.3.4',name:'Videotéka',logo:origin+'/landing-assets/logo.png',
+ const manifest={id:'cz.videoteka.static',version:prehraj?'1.4.5':'1.3.4',name:'Videotéka',logo:origin+'/landing-assets/logo.png',
  description:'🎬 Filmy a seriály hezky česky. Novinky, české názvy a hodnocení ČSFD. Zdarma a bez registrace.',
  types:['movie','series'],resources:['catalog',{name:'meta',types:['movie','series'],idPrefixes:shards.map((_,i)=>`vt${i}-`)},{name:'stream',types:prehraj?['movie','series']:['movie'],idPrefixes:shards.map((_,i)=>`vt${i}-`)}],
  catalogs:['movie','series'].map(type=>({type,id:'recent',name:'Videot\u00e9ka',extra:[{name:'genre',isRequired:false,options:[...new Set(catalogs[type].flatMap(t=>t.genres))].sort((a,b)=>a.localeCompare(b,'cs'))},{name:'skip',isRequired:false}]})),behaviorHints:{adult:false,p2p:true}};
