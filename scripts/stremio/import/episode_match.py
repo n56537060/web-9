@@ -11,6 +11,14 @@ def normalize(value):
     return " ".join(re.findall("[a-z0-9]+", ascii_text.decode()))
 
 
+def is_parody_release(source, title):
+    """An explicitly labelled parody of the linked series is not an episode source."""
+    if not title or "parodie" not in source.casefold():
+        return False
+    name = normalize(title)
+    return bool(name) and (normalize(source) + " ").startswith(name + " parodie ")
+
+
 def seasons(text):
     span = re.search(r"(?i)\b(?:s|season *)?(\d{1,2})\.?\s*[-–—]\s*s?(\d{1,2})\.?\s*(?:série|serie|seria|řada|rada)\b", text)
     if span:
@@ -231,6 +239,8 @@ class SeriesIndex:
             root, season = self.parents.get(ids[0], (ids[0], None))
             if root not in self.series or (ids[0] in self.parents and season is None):
                 continue
+            if is_parody_release(row["title"], self.series[root]):
+                continue
             if any(self.parents.get(x,(x,None))[0] != root for x in row.get("other_csfd_ids", [])):
                 continue
             if self.episodes.get(root):
@@ -287,6 +297,10 @@ class SeriesIndex:
             return
         root, season = self.parents.get(ids[0], (ids[0], None))
         files = row["files"]
+        if is_parody_release(row["title"], self.series.get(root)):
+            for file in files:
+                file["codes"] = []
+            return
         uncoded = [f for f in files if not f["preview"] and not f["codes"]]
         episodes = self.episodes.get(root, {})
         # With no CSFD episodes or season number, retain the original file-based numbering.
@@ -324,6 +338,9 @@ class SeriesIndex:
             matches = alias_alignment(row["files"], self.episodes[root], self.aliases[root],
                                       season, self.known_ranges[root], neighbors=self.alias_neighbors.get(root))
             self.methods.update(apply_aliases(matches, self.episodes[root], season))
+
+        if episodes and root in self.series:
+            self.methods.update(prefer_episode_titles(files, episodes, self.aliases.get(root, {})))
 
     def restore_groups(self, row, groups, root, season, ref):
         files = row["files"]
@@ -542,6 +559,86 @@ def alignment(group, hits, episodes):
         candidates.add((sn, offset))
     if len(candidates) == 1:
         return candidates.pop()
+
+
+def prefer_episode_titles(files, episodes, aliases):
+    """Correct a continuous release whose explicit numbering conflicts with title order."""
+    groups = defaultdict(list)
+    for f in files:
+        if f["preview"]:
+            continue
+        folder, _, name = f["path"].replace("\\", "/").rpartition("/")
+        stem = name.rsplit(".", 1)[0]
+        tag = re.search(r"(?i)(?<![a-z0-9])(?:s(\d{1,2})[ ._-]*e|(\d{1,2})x)(\d{1,3})\b", stem)
+        if not tag:
+            continue
+        sn = int(tag[1] or tag[2])
+        groups[folder, sn].append((int(tag[3]), alias_key(stem[tag.end():]), f))
+
+    proposals = []
+    labels = None
+    for (_, sn), group in groups.items():
+        numbers = {n for n, _, _ in group}
+        if len(group) < 2 or numbers != set(range(1, len(group)+1)):
+            continue
+        if any(len(f["codes"]) != 1 or f.get("match_method") or not label for _, label, f in group):
+            continue
+        if labels is None:
+            labels = defaultdict(set)
+            for key, title in episodes.items():
+                if not title:
+                    continue
+                for text in (title, *aliases.get(key, ())):
+                    label = alias_key(text)
+                    if label and not label.isdigit():
+                        labels[label].add(key)
+        candidates = {n: labels.get(label, set()) for n, label, _ in group}
+        hits = {n: next(iter(keys)) for n, keys in candidates.items() if len(keys) == 1}
+        if len(set(hits.values())) != len(hits):
+            continue
+        resolved = hits.copy()
+        for n, keys in candidates.items():
+            if len(keys) < 2:
+                continue
+            adjacent = {key for key in keys if hits.get(n-1) == (key[0], key[1]-1)
+                        or hits.get(n+1) == (key[0], key[1]+1)}
+            if len(adjacent) == 1:
+                resolved[n], = adjacent
+        targets = set(resolved.values())
+        if len(targets) != len(resolved):
+            continue
+        # Require a run corroborated by distinct exact titles, not a single coincidence.
+        moved = {n for n, key in resolved.items() if key != (sn, n)}
+        if not any(n+1 in moved and resolved[n+1] == (resolved[n][0], resolved[n][1]+1)
+                   for n in moved):
+            continue
+        # A split double episode can mimic a shift. Do not lose existing
+        # catalogue positions when some files cannot be placed.
+        if len(resolved) < len(group):
+            original = {(sn, n) for n in numbers if (sn, n) in episodes}
+            if not original <= targets or len({s for s, _ in targets}) < 2:
+                continue
+        proposals.extend((f, resolved.get(n)) for n, _, f in group)
+
+    if not proposals:
+        return
+    # Another folder may already supply the proposed episode. Apply a release
+    # atomically so a partial season shift cannot create duplicate assignments.
+    moving = {id(f) for f, _ in proposals}
+    occupied = {(c["season"], c["episode"]) for f in files if id(f) not in moving
+                for c in f["codes"]}
+    for _, key in proposals:
+        if key is not None:
+            if key in occupied:
+                return
+            occupied.add(key)
+    for f, key in proposals:
+        if key is None:
+            f["codes"] = []
+        else:
+            f["codes"] = [dict(season=key[0], episode=key[1])]
+            f["match_method"] = "title"
+            yield "title"
 
 
 def root_changes(files, episodes):
