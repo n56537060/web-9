@@ -152,6 +152,30 @@ class Matching(unittest.TestCase):
     def test_unrelated_reference(self):
         self.assertEqual(self.match(["E01"], ref=42), [[]])
 
+    def test_numbered_pack_across_seasons_with_extra_and_repeated_titles(self):
+        titles = [(1, 1, "Tapety"), (1, 2, "Sekačka"), (1, 3, "Dílna"),
+                  (2, 1, "Závod"), (2, 2, "Sekačka"), (2, 3, "Konec")]
+        names = ["Předfilm", "Tapety", "Sekacka", "Dílna", "Závod", "Sekačka", "Konec"]
+        files = [f"Test - 1x{n:02} - {name}" for n, name in enumerate(names, 1)]
+        self.assertEqual(self.match(files[::-1], titles),
+                         [[(2, 3)], [(2, 2)], [(2, 1)], [(1, 3)], [(1, 2)], [(1, 1)], []])
+
+    def test_cannot_move_a_second_copy_onto_an_occupied_season(self):
+        titles = [(1, 1, "První"), (1, 2, "Druhý"), (2, 1, "Třetí"), (2, 2, "Čtvrtý")]
+        files = ["A/S01E01 První", "A/S01E02 Druhý", "B/S02E01 První", "B/S02E02 Druhý"]
+        self.assertEqual(self.match(files, titles), [[(1, 1)], [(1, 2)], [(2, 1)], [(2, 2)]])
+
+    def test_single_conflict_cannot_shift_a_pack(self):
+        titles = [(1, 1, "Začátek"), (1, 2, "Výlet"), (1, 3, "Cesta")]
+        files = ["Test S01E01 Výlet", "Test S01E02 Jiný výlet", "Test S01E03 Cesta"]
+        self.assertEqual(self.match(files, titles), [[(1, 1)], [(1, 2)], [(1, 3)]])
+
+    def test_parody_cannot_supply_original_series_episodes(self):
+        files = ["S01 E01 Hrnčíři", "S02 E01 Automat"]
+        self.assertEqual(self.match(files, source="Test - Parodie (2013 - 2015)"), [[], []])
+        self.assertEqual(self.match(files, source="Test - ParodieXYZ"), [[(1, 1)], [(2, 1)]])
+        self.assertEqual(self.match(["S01E01 Parodie"], source="Test"), [[(1, 1)]])
+
     def test_closed_swap_even_for_two_files(self):
         titles = [(1, 1, "První cesta"), (1, 2, "Velký závod")]
         self.assertEqual(self.match(["S01E01 Velký závod", "S01E02 První cesta"], titles),
