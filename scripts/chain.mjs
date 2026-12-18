@@ -1,4 +1,4 @@
-import { mkdir, readFile, appendFile } from 'node:fs/promises';
+import { mkdir, readFile, appendFile, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { git, credentials, identity } from './git.mjs';
@@ -35,7 +35,12 @@ export async function prepare({ directory, remote, repository, branch, env = pro
   return { target, mainCommit };
 }
 export async function publish({ directory, target, env = process.env }) {
-  await git(directory, ['add', 'pages', 'README.md'], { env });
+  const files = await readdir(join(directory, 'posters')).catch(error => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  const posters = files.filter(name => /^[a-f0-9]{64}$/.test(name)).map(name => 'posters/' + name);
+  await git(directory, ['add', 'pages', 'README.md', ...posters], { env });
   await git(directory, ['commit', '-m', `Update reports for ${target}`], { env });
   // This is the only push: its event runs the next partition.
   await git(directory, ['push', 'origin', `HEAD:refs/heads/${target}`], { env });
