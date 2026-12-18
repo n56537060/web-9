@@ -46,6 +46,11 @@ jobs:
           REPORT_REPOSITORY: ${{ steps.prepare.outputs.repository }}
           REPORT_BRANCH: ${{ steps.prepare.outputs.branch }}
           REPORT_MAIN_COMMIT: ${{ steps.prepare.outputs.main_commit }}
+      - name: Fill missing posters from stored responses
+        if: steps.prepare.outputs.directory != ''
+        continue-on-error: true
+        working-directory: ${{ steps.prepare.outputs.directory }}
+        run: python3 -B scripts/poster_store.py .
       - name: Publish results and continue the chain
         if: steps.prepare.outputs.directory != ''
         run: node scripts/chain.mjs publish
