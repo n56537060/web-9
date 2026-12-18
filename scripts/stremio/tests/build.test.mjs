@@ -72,6 +72,12 @@ test('source labels describe provider and familiar resolution without stored-sta
   assert.equal(stream.description.split('\n').at(-1),'Seedi: 4 \u00b7 Leechi: ?');
  }
 });
+test('show selected file size even without a resolution',()=>{
+ const name=size_label=>streamFor({...source(1,0),size_label},index).name;
+ assert.equal(name('115.3 MB'),'SKTorrent · 115,3 MB');
+ assert.equal(name(' 273,7 MB '),'SKTorrent · 273,7 MB');
+ assert.equal(name(null),'SKTorrent');
+});
 test('landing page links to the current addon and official apps',()=>{
  const {sites}=compile({schema:1,titles:[title(10,'2026-01-01')]},index,config);
  const page=sites[0].get('index.html');
