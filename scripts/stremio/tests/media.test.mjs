@@ -4,7 +4,7 @@ import {allocatePosters} from '../poster-assets.mjs';
 import {compile} from '../build.mjs';
 const origins=['https://root.pages.dev','https://data.pages.dev'];
 test('images spill into existing sites and capacity is enforced',()=>{
- const key='1'.repeat(64),item={key,file:`images/${key}.webp`};
+ const key='1'.repeat(64),item={key,file:`images/${key}.svg`};
  const result=allocatePosters([item],origins,[0,3],3);
  assert.equal(result[0].site,0);
  assert.throws(()=>allocatePosters([item],origins,[3,3],3),/capacity/);
